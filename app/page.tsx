@@ -78,10 +78,10 @@ export default function Home() {
   }
   function speak(){if(!text.trim())return;if(!("speechSynthesis" in window)){setError("Speech playback unavailable in this browser.");return;}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=.95;window.speechSynthesis.speak(u);}
   if(authed===null)return <main className="wrap"><p className="muted">Opening Llama…</p></main>;
-  if(!authed)return <main className="wrap"><header className="logo">Llama</header><p className="muted">Private speech recognition experiment</p><section className="card stack"><h1 className="h2">Welcome</h1><p className="muted">Enter the private access code configured in Vercel.</p><input className="field" type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value)} placeholder="Access code"/><button className="primary" disabled={working||!code} onClick={signIn}>Unlock Llama</button>{error&&<p className="error" role="alert">{error}</p>}</section></main>;
+  if(!authed)return <main className="wrap"><header className="logo">Llama</header><p className="eyebrow">Voice Lab</p><p className="muted">Private speech recognition experiment</p><section className="card stack"><h1 className="h2">Welcome</h1><p className="muted">Enter the private access code configured in Vercel.</p><input className="field" type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value)} placeholder="Access code"/><button className="primary" disabled={working||!code} onClick={signIn}>Unlock Llama</button>{error&&<p className="error" role="alert">{error}</p>}</section></main>;
   return <main className="wrap">
     <header className="header"><span className="logo">Llama</span><button className="outline small" onClick={async()=>{await fetch("/api/auth",{method:"DELETE"});setAuthed(false);}}>Lock</button></header>
-    <p className="muted">Your words, understood.</p>
+    <p className="eyebrow">Voice Lab</p><p className="muted">Your words, understood.</p>
     {tab==="train"?<>
       <div className="row"><div><p className="eyebrow">Voice training</p><h1 className="h2">Sentence {index+1} of 20</h1></div><span className="success">{items.length}/20 saved</span></div>
       <div className="progress"><div className="bar" style={{width:`${items.length/20*100}%`}}/></div>
