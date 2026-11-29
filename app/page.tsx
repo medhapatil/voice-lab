@@ -77,10 +77,10 @@ export default function Home() {
     finally{setWorking(false);}
   }
   function speak(){if(!text.trim())return;if(!("speechSynthesis" in window)){setError("Speech playback unavailable in this browser.");return;}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=.95;window.speechSynthesis.speak(u);}
-  if(authed===null)return <main className="wrap"><p className="muted">Opening Voice Lab…</p></main>;
-  if(!authed)return <main className="wrap"><header className="logo">Voice Lab</header><p className="muted">Private speech recognition experiment</p><section className="card stack"><h1 className="h2">Welcome</h1><p className="muted">Enter the private access code configured in Vercel.</p><input className="field" type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value)} placeholder="Access code"/><button className="primary" disabled={working||!code} onClick={signIn}>Unlock Voice Lab</button>{error&&<p className="error" role="alert">{error}</p>}</section></main>;
+  if(authed===null)return <main className="wrap"><p className="muted">Opening Llama…</p></main>;
+  if(!authed)return <main className="wrap"><header className="logo">Llama</header><p className="muted">Private speech recognition experiment</p><section className="card stack"><h1 className="h2">Welcome</h1><p className="muted">Enter the private access code configured in Vercel.</p><input className="field" type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value)} placeholder="Access code"/><button className="primary" disabled={working||!code} onClick={signIn}>Unlock Llama</button>{error&&<p className="error" role="alert">{error}</p>}</section></main>;
   return <main className="wrap">
-    <header className="header"><span className="logo">Voice Lab</span><button className="outline small" onClick={async()=>{await fetch("/api/auth",{method:"DELETE"});setAuthed(false);}}>Lock</button></header>
+    <header className="header"><span className="logo">Llama</span><button className="outline small" onClick={async()=>{await fetch("/api/auth",{method:"DELETE"});setAuthed(false);}}>Lock</button></header>
     <p className="muted">Your words, understood.</p>
     {tab==="train"?<>
       <div className="row"><div><p className="eyebrow">Voice training</p><h1 className="h2">Sentence {index+1} of 20</h1></div><span className="success">{items.length}/20 saved</span></div>
@@ -101,7 +101,7 @@ export default function Home() {
       <button className="primary" disabled={!preview||working||recording||!confirmConsent} onClick={translate}>{working?"Interpreting…":"Interpret speech"}</button></section>
       {text&&<section className="paper"><p className="small">AI interpretation — review before speaking</p><textarea aria-label="Interpreted speech" value={text} onChange={e=>setText(e.target.value)}/><div className="row"><button className="primary" onClick={speak}>▶ Speak aloud</button><button className="outline" style={{color:"#172b30",borderColor:"#93a7a0"}} onClick={()=>window.speechSynthesis.cancel()}>Stop</button></div></section>}
       {usage&&<details className="card"><summary>API usage & caching</summary><p className="muted">Input tokens: {usage.input_tokens??"unknown"}<br/>Cached tokens: {usage.cached_tokens??"unknown"}<br/>Output tokens: {usage.output_tokens??"unknown"}</p><p className="note">A cached-token count of zero means no confirmed cache reuse. This is not a billing hard cap.</p></details>}
-      <p className="note">AI interpretations can be inaccurate. Voice Lab is a push-to-talk experiment, not yet suitable for urgent or emergency communication.</p>
+      <p className="note">AI interpretations can be inaccurate. Llama is a push-to-talk experiment, not yet suitable for urgent or emergency communication.</p>
     </>}
     {error&&<p className="error" role="alert">{error}</p>}{info&&<p className="success" role="status">{info}</p>}
     <nav className="bottom" aria-label="App navigation"><div className="tabs"><button className={`tab ${tab==="train"?"active":""}`} onClick={()=>{if(recording)stop();setTab("train");setPreview(null);setError("");}}>Train</button><button className={`tab ${tab==="translate"?"active":""}`} onClick={()=>{if(recording)stop();setTab("translate");setPreview(null);setError("");}}>Translate</button></div></nav>
