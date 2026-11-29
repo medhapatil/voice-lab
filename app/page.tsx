@@ -16,6 +16,7 @@ export default function Home() {
   const [processing,setProcessing]=useState(false);
   const [preview,setPreview]=useState<Blob|null>(null);
   const [mode,setMode]=useState<"baseline"|"personalized">("personalized");
+  const [referenceCount,setReferenceCount]=useState(5);
   const [text,setText]=useState("");
   const [usage,setUsage]=useState<{input_tokens:number|null;output_tokens:number|null;cached_tokens:number|null;raw_audio_tokens:number|null;model:string;estimated_cost_usd:number|null;cost_note:string}|null>(null);
   const [error,setError]=useState("");
@@ -71,7 +72,7 @@ export default function Home() {
     if(!confirmConsent){setError("Confirm that the speaker consents to sending audio to OpenAI.");return;}
     setWorking(true);setError("");setInfo("");setUsage(null);
     try{
-      const references=mode==="personalized"?[...items].sort((a,b)=>a.index-b.index):[];
+      const references=mode==="personalized"?[...items].sort((a,b)=>a.index-b.index).slice(0,referenceCount):[];
       const refEncoded=await Promise.all(references.map(async r=>({index:r.index,audio:await asBase64(r.audio)})));
       const body=JSON.stringify({audio:await asBase64(preview),references:refEncoded});
       if(body.length>3850000)throw Error("The recordings exceed the request limit. Try 5 or 10 shorter references.");
@@ -103,7 +104,7 @@ export default function Home() {
       <p className="note">Recordings stay in this browser until you delete them or browser storage is cleared. They do not sync to other phones.</p>
     </>:<>
       <p className="eyebrow">Speech interpretation</p><h1 className="h2">Speak freely</h1><p className="muted">{items.length} training examples saved on this device</p>
-      <section className="card stack"><div className="row"><label htmlFor="mode">Recognition mode</label><select id="mode" className="field" style={{width:"auto",maxWidth:"65%"}} value={mode} onChange={e=>setMode(e.target.value as typeof mode)}><option value="baseline">Baseline</option><option value="personalized">Personalized</option></select></div><p className="note">{mode==="personalized"?"All saved references are sent with the new recording. Caching is best effort.":"Only the new recording is sent."}</p>
+      <section className="card stack"><div className="row"><label htmlFor="mode">Recognition mode</label><select id="mode" className="field" style={{width:"auto",maxWidth:"65%"}} value={mode} onChange={e=>setMode(e.target.value as typeof mode)}><option value="baseline">Baseline</option><option value="personalized">Personalized</option></select></div>{mode==="personalized"?<><div className="row"><label htmlFor="refCount">Reference recordings</label><select className="field" id="refCount" style={{width:"auto"}} value={referenceCount} onChange={e=>setReferenceCount(Number(e.target.value))}><option value={5}>Up to 5 (lower cost)</option><option value={10}>Up to 10</option><option value={20}>Up to 20</option></select></div><p className="note">Uses the first {Math.min(items.length,referenceCount)} saved reference recordings in sentence order. Compare accuracy before increasing this number. The current audio model does not have a confirmed discounted cached-input rate.</p></>:<p className="note">Only the new recording is sent.</p>}
       <button className={`mic ${recording?"live":""}`} onClick={recording?stop:start} disabled={working||processing} aria-label={recording?"Stop recording":"Start recording"}>{recording?"■":"🎙"}</button><p className="muted center">{recording?"Recording — tap to stop":processing?"Preparing audio…":"Tap to record a new sentence"}</p>
       {preview&&<audio controls src={playUrl}/>}
       <label className="small"><input type="checkbox" checked={confirmConsent} onChange={e=>setConfirmConsent(e.target.checked)}/> The speaker agrees to sending the selected recordings to OpenAI for interpretation.</label>
