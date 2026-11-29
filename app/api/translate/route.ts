@@ -44,7 +44,26 @@ export async function POST(request:Request){
     const spoken=typeof msg?.content==="string"?msg.content:msg?.audio?.transcript;
     if(!spoken)return NextResponse.json({error:"Model returned no transcription. Check model capabilities."},{status:502});
     const usage=result.usage||{};
-    return NextResponse.json({text:spoken,usage:{input_tokens:usage.prompt_tokens??null,output_tokens:usage.completion_tokens??null,cached_tokens:usage.prompt_tokens_details?.cached_tokens??null,raw_audio_tokens:usage.prompt_tokens_details?.audio_tokens??null}});
+    const input=usage.prompt_tokens;
+    const output=usage.completion_tokens;
+    const audioInput=usage.prompt_tokens_details?.audio_tokens;
+    const cached=usage.prompt_tokens_details?.cached_tokens??null;
+    const model=result.model||process.env.OPENAI_AUDIO_MODEL||"gpt-audio-1.5";
+    // Public gpt-audio-1.5 rates (USD per 1M): audio input $32, text input $2.50, text output $10.
+    // We deliberately do not assume a cached-audio discount for this Chat Completions model.
+    // If the API omits audio-token breakdown, do not present a misleading dollar figure.
+    const supported=/^gpt-audio-1\\.5(?:-|$)/.test(model);
+    const validCounts=[input,output,audioInput].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>=0);
+    const costUsd=supported&&validCounts&&audioInput<=input
+      ? ((audioInput*32)+(input-audioInput)*2.5+output*10)/1_000_000
+      : null;
+    return NextResponse.json({text:spoken,usage:{
+      input_tokens:input??null,output_tokens:output??null,cached_tokens:cached,
+      raw_audio_tokens:audioInput??null,model,estimated_cost_usd:costUsd,
+      cost_note:costUsd===null
+        ?"Dollar estimate unavailable: missing audio-token breakdown or unconfigured pricing for this model."
+        :"Estimated at standard GPT-Audio-1.5 audio/text token rates. Actual billing may differ, including any caching discounts."
+    }});
   }catch(e){return NextResponse.json({error:e instanceof Error&&e.name==="AbortError"?"Audio request timed out":"Could not reach OpenAI"},{status:502});}
   finally{clearTimeout(timer);}
 }
