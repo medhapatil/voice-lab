@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { SENTENCES } from "@/lib/sentences";
-import { allRecordings, eraseAll, eraseRecording, saveRecording, type Recording } from "@/lib/storage";
+import { allRecordings, eraseAll, eraseRecording, saveRecording, listProfiles, createProfile, renameProfile, deleteProfile, getActiveProfileId, setActiveProfileId, type VoiceProfile, type Recording } from "@/lib/storage";
 import { asBase64, toWav } from "@/lib/audio";
 
 export default function Home() {
-  const [authed,setAuthed]=useState<boolean|null>(null);
-  const [code,setCode]=useState("");
+  const [profiles,setProfiles]=useState<VoiceProfile[]>([]);
+  const [activeId,setActiveId]=useState("");
+  const [showProfiles,setShowProfiles]=useState(false);
+  const [ready,setReady]=useState(false);
   const [tab,setTab]=useState<"train"|"translate">("train");
   const [items,setItems]=useState<Recording[]>([]);
   const [index,setIndex]=useState(0);
@@ -24,14 +26,18 @@ export default function Home() {
   const [working,setWorking]=useState(false);
   const [confirmConsent,setConfirmConsent]=useState(false);
 
-  const refresh=async()=>{try{setItems(await allRecordings());}catch{setError("Local storage unavailable. Try regular Safari/Chrome rather than private browsing.");}};
-  useEffect(()=>{fetch("/api/auth").then(r=>r.json()).then(x=>setAuthed(!!x.authenticated)).catch(()=>setAuthed(false));void refresh();return ()=>{stream.current?.getTracks().forEach(t=>t.stop());window.speechSynthesis?.cancel();};},[]);
+  const refresh=async(id:string)=>{try{setItems(await allRecordings(id));}catch{setError("Local storage unavailable. Try regular Safari/Chrome rather than private browsing.");}};
+  useEffect(()=>{(async()=>{try{const list=await listProfiles();setProfiles(list);const stored=getActiveProfileId();const id=list.find(p=>p.id===stored)?.id??list[0].id;setActiveId(id);setActiveProfileId(id);await refresh(id);}catch{setError("Unable to open local profiles.");}finally{setReady(true);}})();return ()=>{stream.current?.getTracks().forEach(t=>t.stop());window.speechSynthesis?.cancel();};},[]);
+  function switchProfile(id:string){if(recording||processing||working)return;setActiveId(id);setActiveProfileId(id);setPreview(null);setText("");setUsage(null);setConfirmConsent(false);setIndex(0);setItems([]);setError("");void refresh(id);}
+  async function addProfile(){const name=window.prompt("Name for the new speaker:");if(name===null)return;try{const p=await createProfile(name);setProfiles(await listProfiles());switchProfile(p.id);}catch(e){setError(e instanceof Error?e.message:"Could not add profile.");}}
+  async function editProfile(){const p=profiles.find(x=>x.id===activeId);if(!p)return;const name=window.prompt("Rename profile:",p.name);if(name===null)return;try{await renameProfile(activeId,name);setProfiles(await listProfiles());}catch(e){setError(e instanceof Error?e.message:"Could not rename profile.");}}
+  async function removeProfile(){const p=profiles.find(x=>x.id===activeId);if(!p||!window.confirm("Delete "+p.name+" and all their recordings from this device?"))return;try{await deleteProfile(activeId);const list=await listProfiles();setProfiles(list);switchProfile(list[0].id);}catch(e){setError(e instanceof Error?e.message:"Could not delete profile.");}}
+
   const saved=items.find(x=>x.index===index);
   const urlRef=useRef<string|null>(null);
   const [playUrl,setPlayUrl]=useState("");
   useEffect(()=>{if(urlRef.current)URL.revokeObjectURL(urlRef.current);const blob=preview||(tab==="train"?saved?.audio:null);if(blob){const url=URL.createObjectURL(blob);urlRef.current=url;setPlayUrl(url);}else{setPlayUrl("");urlRef.current=null;}return()=>{if(urlRef.current){URL.revokeObjectURL(urlRef.current);urlRef.current=null;}};},[preview,index,saved?.audio,tab]);
 
-  async function signIn(){setWorking(true);setError("");try{const r=await fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});const d=await r.json();if(!r.ok)throw Error(d.error||"Unable to sign in");setAuthed(true);setCode("");}catch(e){setError(e instanceof Error?e.message:"Unable to sign in");}finally{setWorking(false);}}
   async function start(){
     setError("");setInfo("");setPreview(null);
     try{
@@ -57,15 +63,15 @@ export default function Home() {
   }
   function cleanup(){stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;recorder.current=null;setRecording(false);}
   function stop(){if(recorder.current?.state==="recording")recorder.current.stop();}
-  async function save(){if(!preview)return;setWorking(true);setError("");try{await saveRecording(index,preview);await refresh();setPreview(null);setIndex(i=>Math.min(19,i+1));setInfo("Recording saved on this device.");}catch{setError("Unable to save recording.");}finally{setWorking(false);}}
-  async function remove(){setWorking(true);try{await eraseRecording(index);await refresh();setPreview(null);}catch{setError("Could not delete recording.");}finally{setWorking(false);}}
-  async function clearAll(){if(!window.confirm("Delete all 20 recordings from this device?"))return;await eraseAll();await refresh();setPreview(null);setInfo("All local recordings deleted.");}
+  async function save(){if(!preview)return;setWorking(true);setError("");try{await saveRecording(activeId,index,preview);await refresh(activeId);setPreview(null);setIndex(i=>Math.min(19,i+1));setInfo("Recording saved on this device.");}catch{setError("Unable to save recording.");}finally{setWorking(false);}}
+  async function remove(){setWorking(true);try{await eraseRecording(activeId,index);await refresh(activeId);setPreview(null);}catch{setError("Could not delete recording.");}finally{setWorking(false);}}
+  async function clearAll(){if(!window.confirm("Delete all 20 recordings for this speaker from this device?"))return;await eraseAll(activeId);await refresh(activeId);setPreview(null);setInfo("All local recordings deleted.");}
   async function translate(){
     if(!preview){setError("Record a new sentence first.");return;}
     if(!confirmConsent){setError("Confirm that the speaker consents to sending audio to OpenAI.");return;}
     setWorking(true);setError("");setInfo("");setUsage(null);
     try{
-      const references=mode==="personalized"?items.sort((a,b)=>a.index-b.index):[];
+      const references=mode==="personalized"?[...items].sort((a,b)=>a.index-b.index):[];
       const refEncoded=await Promise.all(references.map(async r=>({index:r.index,audio:await asBase64(r.audio)})));
       const body=JSON.stringify({audio:await asBase64(preview),references:refEncoded});
       if(body.length>3850000)throw Error("The recordings exceed the request limit. Try 5 or 10 shorter references.");
@@ -77,11 +83,14 @@ export default function Home() {
     finally{setWorking(false);}
   }
   function speak(){if(!text.trim())return;if(!("speechSynthesis" in window)){setError("Speech playback unavailable in this browser.");return;}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=.95;window.speechSynthesis.speak(u);}
-  if(authed===null)return <main className="wrap"><p className="muted">Opening Llama…</p></main>;
-  if(!authed)return <main className="wrap"><header className="logo">Llama</header><p className="eyebrow">Voice Lab</p><p className="muted">Private speech recognition experiment</p><section className="card stack"><h1 className="h2">Welcome</h1><p className="muted">Enter the private access code configured in Vercel.</p><input className="field" type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value)} placeholder="Access code"/><button className="primary" disabled={working||!code} onClick={signIn}>Unlock Llama</button>{error&&<p className="error" role="alert">{error}</p>}</section></main>;
+  if(!ready)return <main className="wrap"><p className="muted">Opening Llama…</p></main>;
   return <main className="wrap">
-    <header className="header"><span className="logo">Llama</span><button className="outline small" onClick={async()=>{await fetch("/api/auth",{method:"DELETE"});setAuthed(false);}}>Lock</button></header>
+    <header className="header"><span className="logo">Llama</span><button className="outline small" disabled={working||recording||processing} onClick={()=>setShowProfiles(x=>!x)}>{showProfiles?"Done":"Profiles"}</button></header>
     <p className="eyebrow">Voice Lab</p><p className="muted">Your words, understood.</p>
+    <section className="card stack" style={{marginTop:12}}>
+      <div className="row"><label htmlFor="speaker" className="muted">Speaking as</label><select id="speaker" className="field" style={{maxWidth:"65%"}} disabled={working||recording||processing} value={activeId} onChange={e=>switchProfile(e.target.value)}>{profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+      {showProfiles&&<><div className="row"><button className="outline" onClick={addProfile}>+ Add speaker</button><button className="outline" onClick={editProfile}>Rename</button></div><button className="outline" disabled={profiles.length<=1} onClick={removeProfile}>Delete selected speaker</button><p className="note">Profiles and recordings stay only in this browser, not in an online account.</p></>}
+    </section>
     {tab==="train"?<>
       <div className="row"><div><p className="eyebrow">Voice training</p><h1 className="h2">Sentence {index+1} of 20</h1></div><span className="success">{items.length}/20 saved</span></div>
       <div className="progress"><div className="bar" style={{width:`${items.length/20*100}%`}}/></div>
