@@ -58,7 +58,7 @@ export async function POST(request:Request){
     // Public gpt-audio-1.5 rates (USD per 1M): audio input $32, text input $2.50, text output $10.
     // We deliberately do not assume a cached-audio discount for this Chat Completions model.
     // If the API omits audio-token breakdown, do not present a misleading dollar figure.
-    const supported=/^gpt-audio-1\\.5(?:-|$)/.test(model);
+    const supported=/^gpt-audio-1\.5(?:-|$)/.test(model);
     const validCounts=[input,output,audioInput].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>=0);
     const costUsd=supported&&validCounts&&audioInput<=input
       ? ((audioInput*32)+(input-audioInput)*2.5+output*10)/1_000_000
