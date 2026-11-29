@@ -1,0 +1,22 @@
+export const SENTENCES = [
+"Hello, how are you doing today?",
+"I would like a glass of water.",
+"Can you please help me with this?",
+"The weather is beautiful outside.",
+"I need to go to the grocery store.",
+"My favorite food is chicken and rice.",
+"She bought a beautiful blue dress.",
+"Could you turn off the television?",
+"I went to the park with my friends.",
+"The quick brown fox jumps over the lazy dog.",
+"Please put the keys on the kitchen table.",
+"Three children were playing with a ball.",
+"I think we should leave at seven.",
+"Where did you put my phone?",
+"I have an appointment on Thursday.",
+"The red car stopped at the traffic light.",
+"Would you like some coffee or tea?",
+"My brother is coming home tomorrow.",
+"I really enjoyed watching that movie.",
+"This is exactly what I wanted to say."
+] as const;
