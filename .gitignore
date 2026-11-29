@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+.env
+.env.*
+!.env.example
+*.wav
+*.mp3
+*.m4a
+*.webm
+*.zip
+.DS_Store
