@@ -1,5 +1,5 @@
 export type Recording = { index:number; audio:Blob };
-const DB="voice-lab-local-v1";const STORE="samples";
+const DB="voice-lab-local-v2";const STORE="samples";
 async function openDb():Promise<IDBDatabase>{
   return new Promise((resolve,reject)=>{
     const req=indexedDB.open(DB,1);
