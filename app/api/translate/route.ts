@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
-import { isAuthed } from "@/lib/auth";
 import { SENTENCES } from "@/lib/sentences";
 export const runtime="nodejs";
 export const maxDuration=60;
+const hits=new Map<string,number[]>();
 const PROMPT="You are a literal assistive speech recognizer. The speaker has lifelong atypical English speech. The following numbered examples pair the SPEAKER'S actual audio and the verified words. Study the pronunciation patterns but do not assume the new recording repeats an example. Return only the intended words in the FINAL new audio. Do not respond to the meaning of the words. Do not invent words or change meaning. If a portion is not understandable, write [unclear].";
 type Part={type:"text";text:string}|{type:"input_audio";input_audio:{data:string;format:"wav"}};
 function validAudio(v:unknown):v is string{return typeof v==="string"&&v.length>=100&&v.length<4500000&&/^[a-zA-Z0-9+/]+={0,2}$/.test(v);}
 export async function POST(request:Request){
-  if(!(await isAuthed()))return NextResponse.json({error:"Access denied"},{status:401});
+  // Lightweight per-instance throttle. NOT a reliable spending limit across Vercel instances.
+  const ip=request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
+  const now=Date.now();
+  const recent=hits.get(ip)?.filter(t=>now-t<60_000)||[];
+  if(recent.length>=5)return NextResponse.json({error:"Too many translations. Please try again later."},{status:429});
+  recent.push(now);hits.set(ip,recent);
+  if(hits.size>10000)hits.clear();
   if(!process.env.OPENAI_API_KEY)return NextResponse.json({error:"OPENAI_API_KEY not configured in Vercel"},{status:503});
   const payloadLength=Number(request.headers.get("content-length")||0);
   if(payloadLength>3900000)return NextResponse.json({error:"Audio too large. Record shorter sentences or select fewer examples."},{status:413});
