@@ -15,7 +15,7 @@ export default function Home() {
   const [preview,setPreview]=useState<Blob|null>(null);
   const [mode,setMode]=useState<"baseline"|"personalized">("personalized");
   const [text,setText]=useState("");
-  const [usage,setUsage]=useState<{input_tokens:number|null;output_tokens:number|null;cached_tokens:number|null}|null>(null);
+  const [usage,setUsage]=useState<{input_tokens:number|null;output_tokens:number|null;cached_tokens:number|null;raw_audio_tokens:number|null;model:string;estimated_cost_usd:number|null;cost_note:string}|null>(null);
   const [error,setError]=useState("");
   const [info,setInfo]=useState("");
   const recorder=useRef<MediaRecorder|null>(null);
@@ -100,7 +100,7 @@ export default function Home() {
       <label className="small"><input type="checkbox" checked={confirmConsent} onChange={e=>setConfirmConsent(e.target.checked)}/> The speaker agrees to sending the selected recordings to OpenAI for interpretation.</label>
       <button className="primary" disabled={!preview||working||recording||!confirmConsent} onClick={translate}>{working?"Interpreting…":"Interpret speech"}</button></section>
       {text&&<section className="paper"><p className="small">AI interpretation — review before speaking</p><textarea aria-label="Interpreted speech" value={text} onChange={e=>setText(e.target.value)}/><div className="row"><button className="primary" onClick={speak}>▶ Speak aloud</button><button className="outline" style={{color:"#172b30",borderColor:"#93a7a0"}} onClick={()=>window.speechSynthesis.cancel()}>Stop</button></div></section>}
-      {usage&&<details className="card"><summary>API usage & caching</summary><p className="muted">Input tokens: {usage.input_tokens??"unknown"}<br/>Cached tokens: {usage.cached_tokens??"unknown"}<br/>Output tokens: {usage.output_tokens??"unknown"}</p><p className="note">A cached-token count of zero means no confirmed cache reuse. This is not a billing hard cap.</p></details>}
+      {usage&&<details className="card" open><summary>API usage & estimated cost</summary><p className="eyebrow">Estimated request cost</p><div className="big success">{usage.estimated_cost_usd===null?"Unavailable":`${usage.estimated_cost_usd.toFixed(5)}`}</div><p className="muted">Input tokens: {usage.input_tokens??"unknown"}<br/>Audio input tokens: {usage.raw_audio_tokens??"unknown"}<br/>Cached tokens: {usage.cached_tokens??"unknown"}<br/>Output tokens: {usage.output_tokens??"unknown"}<br/>Model: {usage.model}</p><p className="note">{usage.cost_note} A cached-token count of zero means no confirmed cache reuse. See your OpenAI billing dashboard for actual charges.</p></details>}
       <p className="note">AI interpretations can be inaccurate. Llama is a push-to-talk experiment, not yet suitable for urgent or emergency communication.</p>
     </>}
     {error&&<p className="error" role="alert">{error}</p>}{info&&<p className="success" role="status">{info}</p>}
