@@ -1,9 +1,9 @@
-# Voice Lab
+# Llama
 
 Mobile-first assistive speech recognition **research prototype**.
 
 ## Safety and scope
-Voice Lab records up to 20 labeled audio examples locally in your browser. A new recording may be submitted with those examples to an OpenAI audio model to test whether few-shot context helps speech intelligibility. **No model is trained or fine-tuned. Results can be wrong. Always review text before speaking it aloud.**
+Llama records up to 20 labeled audio examples locally in your browser. A new recording may be submitted with those examples to an OpenAI audio model to test whether few-shot context helps speech intelligibility. **No model is trained or fine-tuned. Results can be wrong. Always review text before speaking it aloud.**
 
 **Privacy:** recordings are kept on the device in IndexedDB; pressing Translate sends selected examples and the new recording to OpenAI. The server uses `store: false` and does not deliberately log audio. This is not a medical device. Obtain the speaker's informed consent. Never commit recordings or API keys.
 
